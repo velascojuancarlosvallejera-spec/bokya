@@ -1,0 +1,2338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>For You // A Bouquet That Never Fades</title>
+  <!-- Tailwind CSS for minimalist dark-glass HUD -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: JetBrains Mono & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Tone.js for gentle procedural crystalline bell chimes on click (no external audio files) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050507;
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom minimalist range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #6ee7b7;
+      box-shadow: 0 0 10px rgba(110, 231, 183, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      background: #a7f3d0;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 50%;
+      background: #6ee7b7;
+      box-shadow: 0 0 10px rgba(110, 231, 183, 0.7);
+      cursor: pointer;
+    }
+    /* Subtle glassmorphism panel */
+    .glass-panel {
+      background: rgba(8, 10, 14, 0.76);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+    /* Subtle radial vignette */
+    .vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background: radial-gradient(circle at center, transparent 54%, rgba(3, 4, 6, 0.8) 100%);
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <!-- Top-Left Minimalist Header & Compile Telemetry (fades out when Clean View / Side Drawer hides HUD) -->
+  <div id="top-telemetry" class="fixed top-4 left-4 sm:top-6 sm:left-6 z-10 pointer-events-none max-w-[calc(100vw-7rem)] transition-all duration-300">
+    <div class="flex items-center gap-2.5">
+      <span id="status-dot" class="w-2 h-2 rounded-full bg-rose-400 animate-pulse shadow-[0_0_8px_#fb7185]"></span>
+      <h1 class="mono text-xs sm:text-sm tracking-[0.16em] font-medium text-rose-100/95 uppercase">
+        FOR YOU // ALWAYS IN BLOOM
+      </h1>
+    </div>
+    <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] mono text-slate-400">
+      <span id="compile-stage-label">PLANTING SEEDS OF LOVE...</span>
+      <span class="text-slate-600">|</span>
+      <span id="compile-percent" class="text-rose-300/90">0%</span>
+    </div>
+    <!-- Subtle Compile Progress Bar -->
+    <div class="mt-2 w-44 sm:w-64 h-[2px] bg-white/10 rounded-full overflow-hidden">
+      <div id="compile-bar" class="h-full bg-gradient-to-r from-emerald-400 via-rose-300 to-amber-200 w-0 transition-all duration-100"></div>
+    </div>
+  </div>
+
+  <!-- Top-Right Side Settings Drawer Toggle (Remains cleanly accessible as a sleek edge tab) -->
+  <div class="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 flex items-center gap-2">
+    <button id="btn-toggle-hud" title="Toggle Side Settings Drawer (Clean Bouquet View)"
+      class="glass-panel hover:bg-emerald-500/15 active:scale-95 text-emerald-100 border-emerald-400/25 px-3 py-2 rounded-xl text-xs mono tracking-wider flex items-center gap-2 transition-all cursor-pointer">
+      <svg id="icon-hud-toggle" class="w-4 h-4 text-emerald-300 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+      </svg>
+      <span id="hud-toggle-label">SETTINGS</span>
+    </button>
+  </div>
+
+  <!-- Right-Side Collapsible Dark-Glass Settings Drawer (Starts hidden during blooming, pops open when compiled) -->
+  <aside id="hud-panel" class="fixed top-16 sm:top-20 right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto z-10 glass-panel rounded-2xl p-4 transition-all duration-500 translate-x-[120%] opacity-0 pointer-events-none">
+    <!-- Bouquet Quick Actions -->
+    <div class="grid grid-cols-2 gap-2 mb-3.5">
+      <button id="btn-replay" title="Replay Bottom-Up Bouquet Bloom Sequence"
+        class="hover:bg-emerald-500/20 active:scale-95 bg-emerald-500/10 text-emerald-200 border border-emerald-400/30 px-2.5 py-2 rounded-xl text-[11px] mono tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>REPLAY BLOOM</span>
+      </button>
+
+      <button id="btn-reset-view" title="Reset Camera Orbit View"
+        class="hover:bg-white/10 active:scale-95 bg-white/5 text-slate-200 border border-white/10 px-2.5 py-2 rounded-xl text-[11px] mono tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+        <span>RESET VIEW</span>
+      </button>
+    </div>
+
+    <!-- Bouquet Symbolism Legend Pill -->
+    <div class="mb-3.5 px-3 py-2.5 rounded-xl bg-rose-500/[0.06] border border-rose-300/15">
+      <div class="flex items-center justify-between text-[10px] mono text-rose-200/95 mb-1">
+        <span>A GIFT FOR YOU</span>
+      </div>
+      <p class="text-[11px] text-slate-200/90 leading-relaxed">
+        Every petal here was grown in code just for you—Lily of the Valley for happiness, Stargazer Lilies, Hydrangeas, and 3 Gerberas to say <em>I Love You</em>.
+      </p>
+    </div>
+
+    <!-- View Mode Selector -->
+    <div class="mb-3.5">
+      <div class="flex items-center justify-between mb-2">
+        <span class="mono text-[10px] tracking-widest uppercase text-slate-400">Render Mode</span>
+        <span id="mode-badge" class="mono text-[10px] text-emerald-300/90">BOTANICAL PEARL</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5" id="view-modes">
+        <button data-mode="botanical" class="mode-btn active px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-left transition-all bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 cursor-pointer">
+          Soft Botanical
+        </button>
+        <button data-mode="hybrid" class="mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-left transition-all bg-white/5 text-slate-300 border border-white/5 hover:bg-white/10 cursor-pointer">
+          Bloom + Wireframe
+        </button>
+        <button data-mode="wireframe" class="mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-left transition-all bg-white/5 text-slate-300 border border-white/5 hover:bg-white/10 cursor-pointer">
+          Pure Point-Line
+        </button>
+        <button data-mode="night" class="mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-left transition-all bg-white/5 text-slate-300 border border-white/5 hover:bg-white/10 cursor-pointer">
+          Bioluminescent
+        </button>
+      </div>
+    </div>
+
+    <!-- Sliders -->
+    <div class="space-y-3 border-t border-white/10 pt-3">
+      <!-- Bloom Speed -->
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-slate-300">Bloom Speed</span>
+          <span id="val-speed" class="mono text-emerald-300">0.50x</span>
+        </div>
+        <input id="slider-speed" type="range" min="0.25" max="2.0" step="0.05" value="0.50" />
+      </div>
+
+      <!-- Overall Glow Intensity -->
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-slate-300">Overall Glow</span>
+          <span id="val-overall-glow" class="mono text-emerald-300">0.25x</span>
+        </div>
+        <input id="slider-overall-glow" type="range" min="0.0" max="2.0" step="0.05" value="0.25" />
+      </div>
+
+      <!-- Wind Breeze Intensity -->
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-slate-300">Wind Breeze</span>
+          <span id="val-wind" class="mono text-emerald-300">1.0x</span>
+        </div>
+        <input id="slider-wind" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+      </div>
+
+      <!-- Wireframe Glow -->
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-slate-300">Skeleton Lines</span>
+          <span id="val-glow" class="mono text-emerald-300">0.35x</span>
+        </div>
+        <input id="slider-glow" type="range" min="0" max="2.0" step="0.05" value="0.35" />
+      </div>
+
+      <!-- Auto-Rotate & Sound Toggle Row -->
+      <div class="flex items-center justify-between pt-1">
+        <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300 hover:text-white">
+          <input id="toggle-rotate" type="checkbox" checked class="accent-emerald-400 w-3.5 h-3.5 rounded cursor-pointer" />
+          <span>Auto-Rotate</span>
+        </label>
+
+        <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300 hover:text-white">
+          <input id="toggle-sound" type="checkbox" checked class="accent-emerald-400 w-3.5 h-3.5 rounded cursor-pointer" />
+          <span>Floral Chimes</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Interaction Hint -->
+    <div class="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[10px] mono text-slate-400">
+      <span>Drag: Orbit • Scroll: Zoom</span>
+      <span class="text-emerald-300/85">Tap Any Flower</span>
+    </div>
+  </aside>
+
+  <!-- Three.js r128 & Post-Processing via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+  <script>
+    /**
+     * ============================================================================
+     * CONVALLARIA & BOTANICAL BOUQUET - 3D GENERATIVE ENGINE
+     * ============================================================================
+     * Features:
+     * - 3 Arching Lily of the Valley (Convallaria majalis) stems with nodding bells
+     * - 3 Vibrant Gerbera Daisies ("I Love You" triad in Coral-Pink, Peach & Rose-Gold)
+     * - 2 Spotted Stargazer Oriental Lilies with recurved crimson-pink petals & anthers
+     * - 2 Lush Blue-Violet & Lavender Hydrangea pom-pom clusters
+     * - Delicate Baby's Breath (Gypsophila) filler sprigs & variegated foliage
+     * - Bottom-to-top skeleton-first growth with directional color-fill shaders
+     * - Interactive flower tapping (harmonic chimes + petal sway + golden pollen burst)
+     * - Right-side collapsible settings drawer for clean, unobstructed bouquet viewing
+     */
+
+    // --- Global State & Configuration ---
+    const state = {
+      compileTime: 0,
+      isCompiling: true,
+      compileSpeed: 0.50,
+      overallGlow: 0.25,
+      viewMode: 'botanical',
+      windIntensity: 1.0,
+      wireframeGlow: 0.35,
+      autoRotate: true,
+      soundEnabled: true,
+      mouseNDC: new THREE.Vector2(999, 999),
+      mouseWorld: new THREE.Vector3(999, 999, 999),
+      prevMouseWorld: new THREE.Vector3(999, 999, 999),
+      mouseVelocity: new THREE.Vector3(),
+      hasPointer: false
+    };
+
+    // --- Procedural Audio Chime Setup (Tone.js, zero external assets) ---
+    let chimeSynth = null;
+    let audioInitialized = false;
+    const bellNotes = ['C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6', 'E6', 'G6', 'A6'];
+
+    async function initAudio() {
+      if (audioInitialized || !window.Tone) return;
+      try {
+        await Tone.start();
+        const reverb = new Tone.Reverb({ decay: 3.2, wet: 0.45 }).toDestination();
+        chimeSynth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.015, decay: 0.5, sustain: 0.08, release: 1.8 }
+        }).connect(reverb);
+        chimeSynth.volume.value = -14;
+        audioInitialized = true;
+      } catch (e) {
+        // Ignore audio autoplay block until next gesture
+      }
+    }
+
+    function playFloralChime(noteIndex) {
+      if (!state.soundEnabled) return;
+      if (!audioInitialized) initAudio();
+      if (chimeSynth && audioInitialized) {
+        const note = bellNotes[noteIndex % bellNotes.length];
+        chimeSynth.triggerAttackRelease(note, '8n');
+      }
+    }
+
+    // --- Scene, Camera, Renderer & Post-Processing ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060908);
+    scene.fog = new THREE.FogExp2(0x060908, 0.042);
+
+    const isMobile = window.innerWidth < 640;
+    const DEFAULT_CAM_POS = new THREE.Vector3(0.0, 1.35, isMobile ? 9.6 : 7.6);
+    const DEFAULT_CAM_TARGET = new THREE.Vector3(0.0, 0.48, 0.0);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.minDistance = 3.2;
+    controls.maxDistance = 15.0;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.autoRotate = state.autoRotate;
+    controls.autoRotateSpeed = 0.55;
+
+    // Post-Processing Bloom: Very gentle halo so rich petal colors stay crisp & true
+    const renderScene = new THREE.RenderPass(scene, camera);
+    const bloomPass = new THREE.UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.04,
+      0.40,
+      0.78
+    );
+    const composer = new THREE.EffectComposer(renderer);
+    composer.addPass(renderScene);
+    composer.addPass(bloomPass);
+
+    // --- Atmospheric Botanical Lighting ---
+    const ambientLight = new THREE.AmbientLight(0x475c55, 1.75);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffaf5, 1.95);
+    keyLight.position.set(-3.5, 7.2, 5.2);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x6ee7b7, 0.65);
+    rimLight.position.set(4.8, 3.8, -4.5);
+    scene.add(rimLight);
+
+    const warmBounceLight = new THREE.PointLight(0xfde68a, 0.55, 11);
+    warmBounceLight.position.set(0.4, 1.5, 2.2);
+    scene.add(warmBounceLight);
+
+    const baseGlowLight = new THREE.PointLight(0x10b981, 0.25, 6.5);
+    baseGlowLight.position.set(0, -1.5, 0.8);
+    scene.add(baseGlowLight);
+
+    // --- Root Bouquet Group anchored at y = -2.2 ---
+    const SOIL_Y = -2.2;
+    const plantGroup = new THREE.Group();
+    plantGroup.position.set(0, SOIL_Y, 0);
+    scene.add(plantGroup);
+
+    // Collections for animation & interaction
+    const leafObjects = [];
+    const bellObjects = [];
+    const lotvStemObjects = [];
+    const bouquetFlowers = []; // Gerberas, Stargazer Lilies, Hydrangeas
+    let babysBreathData = null;
+    let soilData = null;
+    let interactiveHitMeshes = [];
+
+    // --- Utility Math Helpers ---
+    function smoothstep(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    // Shared helper to inject directional bottom-to-top growth color sweep into any Three.js material
+    function attachDirectionalGrowthShader(material, edgeHex = 0x6ee7b7, glowStrength = 0.35) {
+      const uniforms = {
+        uGrowProgress: { value: 0.0 },
+        uEdgeColor: { value: new THREE.Color(edgeHex) }
+      };
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uGrowProgress = uniforms.uGrowProgress;
+        shader.uniforms.uEdgeColor = uniforms.uEdgeColor;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vGrowUvY;')
+          .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGrowUvY = uv.y;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uGrowProgress;\nuniform vec3 uEdgeColor;\nvarying float vGrowUvY;')
+          .replace(
+            '#include <dithering_fragment>',
+            `
+            float revealMask = 1.0 - smoothstep(uGrowProgress - 0.16, uGrowProgress + 0.02, vGrowUvY);
+            float leadingGlow = smoothstep(uGrowProgress - 0.20, uGrowProgress - 0.03, vGrowUvY) * revealMask;
+            gl_FragColor.rgb += uEdgeColor * leadingGlow * ${glowStrength.toFixed(2)};
+            gl_FragColor.a *= revealMask;
+            if (gl_FragColor.a < 0.01) discard;
+            #include <dithering_fragment>
+            `
+          );
+      };
+      return uniforms;
+    }
+
+    // ============================================================================
+    // 1. PROCEDURAL SCULPTED 3D FOREST SOIL & MOSS BOUQUET BED
+    // ============================================================================
+    function buildSoilMound() {
+      const radialSegs = 72;
+      const ringSegs = 32;
+      const maxRadius = 2.35;
+
+      const positions = [];
+      const uvs = [];
+      const colors = [];
+      const indices = [];
+
+      const colCenterMoss = new THREE.Color(0x163d28);
+      const colRichLoam = new THREE.Color(0x211812);
+      const colEdgeSoil = new THREE.Color(0x080706);
+
+      for (let ir = 0; ir <= ringSegs; ir++) {
+        const v = ir / ringSegs;
+        const r = v * maxRadius;
+        const domeH = Math.cos(v * Math.PI * 0.5);
+        const baseH = Math.pow(domeH, 1.5) * 0.26;
+
+        for (let ia = 0; ia <= radialSegs; ia++) {
+          const u = ia / radialSegs;
+          const theta = u * Math.PI * 2;
+
+          const bump =
+            (Math.sin(theta * 5 + v * 6) * 0.016 +
+              Math.cos(theta * 9 - v * 8) * 0.01 +
+              Math.sin(r * 10) * 0.009) *
+            (1 - v * 0.65);
+
+          const x = Math.cos(theta) * r;
+          const z = Math.sin(theta) * r;
+          const y = baseH + bump - 0.02;
+
+          positions.push(x, y, z);
+          uvs.push(u, v);
+
+          const c = new THREE.Color();
+          const mossFactor = Math.max(0, 1 - v * 1.4) * (0.65 + 0.35 * Math.sin(theta * 4 + v * 5));
+          c.lerpColors(colRichLoam, colCenterMoss, mossFactor);
+          c.lerp(colEdgeSoil, smoothstep(0.55, 1.0, v));
+          colors.push(c.r, c.g, c.b);
+        }
+      }
+
+      for (let ir = 0; ir < ringSegs; ir++) {
+        for (let ia = 0; ia < radialSegs; ia++) {
+          const a = ir * (radialSegs + 1) + ia;
+          const b = (ir + 1) * (radialSegs + 1) + ia;
+          const c = (ir + 1) * (radialSegs + 1) + (ia + 1);
+          const d = ir * (radialSegs + 1) + (ia + 1);
+          indices.push(a, b, d);
+          indices.push(b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(indices);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const soilSolidMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.92,
+        metalness: 0.02,
+        transparent: true,
+        opacity: 0
+      });
+      const soilMesh = new THREE.Mesh(geo, soilSolidMat);
+
+      const aoGeo = new THREE.CircleGeometry(0.85, 36);
+      aoGeo.rotateX(-Math.PI / 2);
+      const aoMat = new THREE.MeshBasicMaterial({
+        color: 0x020403,
+        transparent: true,
+        opacity: 0
+      });
+      const aoMesh = new THREE.Mesh(aoGeo, aoMat);
+      aoMesh.position.set(0, 0.23, 0);
+
+      const granCount = 320;
+      const gPos = new Float32Array(granCount * 3);
+      const gCol = new Float32Array(granCount * 3);
+      const cMossGran = new THREE.Color(0x2d6a4f);
+      const cPeatGran = new THREE.Color(0x3b2c20);
+
+      for (let i = 0; i < granCount; i++) {
+        const rad = Math.pow(Math.random(), 0.7) * (maxRadius * 0.85);
+        const ang = Math.random() * Math.PI * 2;
+        const vNorm = rad / maxRadius;
+        const gy = Math.pow(Math.cos(vNorm * Math.PI * 0.5), 1.5) * 0.26 - 0.01;
+
+        gPos[i * 3] = Math.cos(ang) * rad;
+        gPos[i * 3 + 1] = gy + 0.012;
+        gPos[i * 3 + 2] = Math.sin(ang) * rad;
+
+        const gc = rad < 1.1 && Math.random() > 0.35 ? cMossGran : cPeatGran;
+        gCol[i * 3] = gc.r;
+        gCol[i * 3 + 1] = gc.g;
+        gCol[i * 3 + 2] = gc.b;
+      }
+
+      const granGeo = new THREE.BufferGeometry();
+      granGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+      granGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+      const granMat = new THREE.PointsMaterial({
+        size: 0.024,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0
+      });
+      const granPoints = new THREE.Points(granGeo, granMat);
+
+      const wireGeo = new THREE.WireframeGeometry(geo);
+      const contourMat = new THREE.LineBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending
+      });
+      const contourLines = new THREE.LineSegments(wireGeo, contourMat);
+
+      const soilGroup = new THREE.Group();
+      soilGroup.add(soilMesh, aoMesh, granPoints, contourLines);
+      plantGroup.add(soilGroup);
+
+      soilData = { soilGroup, soilSolidMat, aoMat, granMat, contourMat };
+    }
+
+    // ============================================================================
+    // 2. MULTIPLE LILY OF THE VALLEY STEMS & NODDING BELL FLORETS (3 ARCHING STEMS)
+    // ============================================================================
+    function createBellGeometry(maturity) {
+      const radialSegs = 42;
+      const heightSegs = 24;
+
+      const positions = [];
+      const uvs = [];
+      const colors = [];
+      const indices = [];
+
+      const colCalyx = new THREE.Color(0x98d8a8);
+      const colPearl = new THREE.Color(0xfafcf9);
+      const colTip = new THREE.Color(maturity < 0.35 ? 0x6ee7b7 : 0xffffff);
+
+      for (let ih = 0; ih <= heightSegs; ih++) {
+        const v = ih / heightSegs;
+        let baseR;
+        if (maturity < 0.35) {
+          baseR = Math.sin(v * Math.PI) * 0.24 + 0.02 * (1 - v);
+        } else {
+          const shoulder = Math.sin(Math.min(1, v * 1.45) * Math.PI * 0.5);
+          const waist = 1.0 - 0.07 * Math.sin(Math.max(0, (v - 0.35) / 0.65) * Math.PI);
+          const rimFlare = Math.pow(Math.max(0, (v - 0.68) / 0.32), 1.85) * 0.14 * maturity;
+          baseR = (0.045 + 0.31 * shoulder * waist + rimFlare);
+        }
+
+        const y = -v * (0.48 + 0.14 * maturity);
+
+        for (let ir = 0; ir <= radialSegs; ir++) {
+          const u = ir / radialSegs;
+          const theta = u * Math.PI * 2;
+
+          const petalWave = Math.cos(theta * 6);
+          const notchY = (petalWave * 0.042 + Math.cos(theta * 12) * 0.008) * Math.pow(v, 3.0) * maturity;
+          const recurveR = (0.035 * petalWave + 0.025) * Math.pow(Math.max(0, (v - 0.72) / 0.28), 1.6) * maturity;
+          const ribR = petalWave * 0.014 * Math.sin(v * Math.PI);
+
+          const r = Math.max(0.002, baseR + ribR + recurveR);
+          positions.push(Math.cos(theta) * r, y + notchY, Math.sin(theta) * r);
+          uvs.push(u, v);
+
+          const c = new THREE.Color();
+          if (v < 0.22) c.lerpColors(colCalyx, colPearl, v / 0.22);
+          else if (v > 0.82 && maturity < 0.4) c.lerpColors(colPearl, colTip, (v - 0.82) / 0.18);
+          else c.copy(colPearl);
+          colors.push(c.r, c.g, c.b);
+        }
+      }
+
+      for (let ih = 0; ih < heightSegs; ih++) {
+        for (let ir = 0; ir < radialSegs; ir++) {
+          const a = ih * (radialSegs + 1) + ir;
+          const b = (ih + 1) * (radialSegs + 1) + ir;
+          const c = (ih + 1) * (radialSegs + 1) + (ir + 1);
+          const d = ih * (radialSegs + 1) + (ir + 1);
+          indices.push(a, b, d);
+          indices.push(b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(indices);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildLilyOfTheValleyBouquetStems() {
+      // Three gracefully arching Lily of the Valley racemes framing the bouquet
+      const stemConfigs = [
+        {
+          // Main tall hero stem arching gracefully upward-right
+          points: [
+            new THREE.Vector3(-0.08, 0.20, 0.06),
+            new THREE.Vector3(-0.18, 1.35, 0.10),
+            new THREE.Vector3(-0.06, 2.65, 0.08),
+            new THREE.Vector3(0.28, 3.85, 0.12),
+            new THREE.Vector3(0.82, 4.78, 0.10),
+            new THREE.Vector3(1.30, 5.26, 0.06)
+          ],
+          bellCount: 9,
+          scaleMult: 1.0,
+          timeOffset: 0.0
+        },
+        {
+          // Secondary mid-left arching raceme
+          points: [
+            new THREE.Vector3(-0.22, 0.20, -0.10),
+            new THREE.Vector3(-0.55, 1.25, -0.16),
+            new THREE.Vector3(-0.98, 2.38, -0.22),
+            new THREE.Vector3(-1.42, 3.35, -0.25),
+            new THREE.Vector3(-1.82, 4.02, -0.22)
+          ],
+          bellCount: 8,
+          scaleMult: 0.88,
+          timeOffset: 0.35
+        },
+        {
+          // Delicate forward-right companion raceme
+          points: [
+            new THREE.Vector3(0.16, 0.20, 0.18),
+            new THREE.Vector3(0.45, 1.15, 0.32),
+            new THREE.Vector3(0.88, 2.15, 0.45),
+            new THREE.Vector3(1.35, 2.98, 0.52),
+            new THREE.Vector3(1.78, 3.55, 0.48)
+          ],
+          bellCount: 7,
+          scaleMult: 0.82,
+          timeOffset: 0.65
+        }
+      ];
+
+      stemConfigs.forEach((cfg, sIdx) => {
+        const curve = new THREE.CatmullRomCurve3(cfg.points);
+        const tubularSegs = 100;
+        const radialSegs = 12;
+        const geometry = new THREE.TubeGeometry(curve, tubularSegs, 0.031 * cfg.scaleMult, radialSegs, false);
+
+        const posAttr = geometry.attributes.position;
+        const colors = new Float32Array(posAttr.count * 3);
+        const cBase = new THREE.Color(0x134e32);
+        const cMid = new THREE.Color(0x2d8a56);
+        const cTip = new THREE.Color(0x6ee7b7);
+        const tempPt = new THREE.Vector3();
+        const centerPt = new THREE.Vector3();
+
+        for (let i = 0; i <= tubularSegs; i++) {
+          const u = i / tubularSegs;
+          curve.getPointAt(u, centerPt);
+          const taper = THREE.MathUtils.lerp(1.12, 0.36, Math.pow(u, 0.85));
+
+          const col = new THREE.Color();
+          if (u < 0.55) col.lerpColors(cBase, cMid, u / 0.55);
+          else col.lerpColors(cMid, cTip, (u - 0.55) / 0.45);
+
+          for (let j = 0; j <= radialSegs; j++) {
+            const idx = i * (radialSegs + 1) + j;
+            tempPt.fromBufferAttribute(posAttr, idx);
+            tempPt.sub(centerPt).multiplyScalar(taper).add(centerPt);
+            posAttr.setXYZ(idx, tempPt.x, tempPt.y, tempPt.z);
+
+            colors[idx * 3] = col.r;
+            colors[idx * 3 + 1] = col.g;
+            colors[idx * 3 + 2] = col.b;
+          }
+        }
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geometry.computeVertexNormals();
+
+        const solidMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.44,
+          metalness: 0.04,
+          transparent: true,
+          opacity: 0
+        });
+        const solidMesh = new THREE.Mesh(geometry, solidMat);
+
+        const spinePoints = curve.getPoints(100);
+        const spineGeo = new THREE.BufferGeometry().setFromPoints(spinePoints);
+        const spineMat = new THREE.LineBasicMaterial({
+          color: 0xa7f3d0,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending
+        });
+        const spineLine = new THREE.Line(spineGeo, spineMat);
+
+        const wireGeo = new THREE.WireframeGeometry(geometry);
+        const wireMat = new THREE.LineBasicMaterial({
+          color: 0x34d399,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending
+        });
+        const wireLines = new THREE.LineSegments(wireGeo, wireMat);
+
+        plantGroup.add(solidMesh, spineLine, wireLines);
+        lotvStemObjects.push({
+          curve,
+          geometry,
+          solidMat,
+          spineLine,
+          spineMat,
+          wireLines,
+          wireMat,
+          timeOffset: cfg.timeOffset
+        });
+
+        // Build nodding bell florets along this stem
+        const dirSign = cfg.points[cfg.points.length - 1].x >= 0 ? 1 : -1;
+        for (let i = 0; i < cfg.bellCount; i++) {
+          const t = i / (cfg.bellCount - 1);
+          const stemU = THREE.MathUtils.lerp(0.38, 0.96, t);
+          const attachPos = curve.getPointAt(stemU);
+
+          const maturity = THREE.MathUtils.lerp(1.0, 0.2, Math.pow(t, 1.15));
+          const bellScale = THREE.MathUtils.lerp(0.98, 0.40, Math.pow(t, 0.95)) * cfg.scaleMult;
+
+          const sideZ = (i % 2 === 0 ? 1 : -1) * THREE.MathUtils.lerp(0.22, 0.08, t);
+          const forwardX = dirSign * THREE.MathUtils.lerp(0.30, 0.13, t);
+          const dropY = THREE.MathUtils.lerp(-0.22, -0.08, t);
+
+          const pedicelCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(forwardX * 0.58, 0.05 * (1 - t * 0.5), sideZ * 0.65),
+            new THREE.Vector3(forwardX, dropY, sideZ)
+          ]);
+
+          const pedicelGeo = new THREE.TubeGeometry(pedicelCurve, 14, 0.01 * bellScale + 0.003, 6, false);
+          const pedicelMat = new THREE.MeshStandardMaterial({
+            color: 0x4ca86e,
+            roughness: 0.45,
+            transparent: true,
+            opacity: 0
+          });
+          const pedicelMesh = new THREE.Mesh(pedicelGeo, pedicelMat);
+
+          const pedicelWireGeo = new THREE.WireframeGeometry(pedicelGeo);
+          const pedicelWireMat = new THREE.LineBasicMaterial({
+            color: 0x6ee7b7,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending
+          });
+          const pedicelWire = new THREE.LineSegments(pedicelWireGeo, pedicelWireMat);
+
+          const bellPivot = new THREE.Group();
+          bellPivot.position.set(forwardX, dropY, sideZ);
+          bellPivot.rotation.z = dirSign * THREE.MathUtils.lerp(0.20, 0.35, t);
+          bellPivot.rotation.x = -sideZ * 0.35;
+
+          const bellGeo = createBellGeometry(maturity);
+          const bellSolidMat = new THREE.MeshPhysicalMaterial({
+            vertexColors: true,
+            roughness: 0.38,
+            metalness: 0.01,
+            transmission: 0.16,
+            thickness: 0.24,
+            ior: 1.36,
+            sheen: new THREE.Color(0xf8fafc),
+            emissive: new THREE.Color(0x0a1611),
+            emissiveIntensity: 0.02,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.97
+          });
+          const bellGrowthUniforms = attachDirectionalGrowthShader(bellSolidMat, 0xa7f3d0, 0.16);
+
+          const bellSolidMesh = new THREE.Mesh(bellGeo, bellSolidMat);
+          bellSolidMesh.scale.setScalar(bellScale);
+
+          const bellWireGeo = new THREE.WireframeGeometry(bellGeo);
+          const bellWireMat = new THREE.LineBasicMaterial({
+            color: 0xdcfce7,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending
+          });
+          const bellWireLines = new THREE.LineSegments(bellWireGeo, bellWireMat);
+          bellWireLines.scale.setScalar(bellScale * 1.004);
+
+          const bellPointsMat = new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 0.02 * bellScale + 0.007,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const bellPoints = new THREE.Points(bellGeo, bellPointsMat);
+          bellPoints.scale.setScalar(bellScale * 1.008);
+
+          // Inner golden stamens
+          const stamenGroup = new THREE.Group();
+          const stamenMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xb45309,
+            emissiveIntensity: 0.12,
+            roughness: 0.38,
+            transparent: true,
+            opacity: 0
+          });
+          for (let s = 0; s < 6; s++) {
+            const ang = (s / 6) * Math.PI * 2;
+            const antherGeo = new THREE.SphereGeometry(0.014 * bellScale, 6, 6);
+            antherGeo.scale(1.0, 2.5, 1.0);
+            const anther = new THREE.Mesh(antherGeo, stamenMat);
+            anther.position.set(Math.cos(ang) * 0.07 * bellScale, -0.24 * bellScale, Math.sin(ang) * 0.07 * bellScale);
+            stamenGroup.add(anther);
+          }
+
+          bellPivot.add(bellSolidMesh, bellWireLines, bellPoints, stamenGroup);
+          const floretRoot = new THREE.Group();
+          floretRoot.position.copy(attachPos);
+          floretRoot.add(pedicelMesh, pedicelWire, bellPivot);
+          plantGroup.add(floretRoot);
+
+          const bellRecord = {
+            index: bellObjects.length,
+            t,
+            timeOffset: cfg.timeOffset,
+            floretRoot,
+            bellPivot,
+            bellSolidMesh,
+            bellSolidMat,
+            bellGrowthUniforms,
+            bellWireGeo,
+            bellWireMat,
+            bellPointsMat,
+            pedicelGeo,
+            pedicelMat,
+            pedicelWireGeo,
+            pedicelWireMat,
+            stamenGroup,
+            stamenMat,
+            baseRotZ: bellPivot.rotation.z,
+            baseRotX: bellPivot.rotation.x,
+            velZ: 0,
+            velX: 0,
+            angZ: 0,
+            angX: 0,
+            chimePulse: 0
+          };
+          bellSolidMesh.userData.interactTarget = { type: 'bell', ref: bellRecord, noteIndex: sIdx * 3 + i };
+          interactiveHitMeshes.push(bellSolidMesh);
+          bellObjects.push(bellRecord);
+        }
+      });
+    }
+
+    // ============================================================================
+    // 3. COMPACT ARCHING BASAL LEAVES & BOUQUET GREENERY FOLIAGE
+    // ============================================================================
+    function buildBasalLeaves() {
+      const leafConfigs = [
+        { yaw: 0.32, archOut: -0.92, height: 2.15, maxWidth: 0.46, zOffset: 0.14, phase: 0.0 },
+        { yaw: -0.42, archOut: 0.88, height: 2.05, maxWidth: 0.44, zOffset: -0.14, phase: 1.2 },
+        { yaw: 1.15, archOut: -0.78, height: 1.75, maxWidth: 0.40, zOffset: 0.25, phase: 2.3 },
+        { yaw: -1.10, archOut: 0.80, height: 1.82, maxWidth: 0.41, zOffset: -0.22, phase: 3.1 }
+      ];
+
+      leafConfigs.forEach((cfg) => {
+        const segsU = 30;
+        const segsV = 52;
+
+        const positions = [];
+        const origPositions = [];
+        const uvs = [];
+        const colors = [];
+        const indices = [];
+
+        const colBase = new THREE.Color(0x072618);
+        const colMid = new THREE.Color(0x16653e);
+        const colTip = new THREE.Color(0x3ea86c);
+        const colVein = new THREE.Color(0x6ee7b7);
+
+        for (let iv = 0; iv <= segsV; iv++) {
+          const v = iv / segsV;
+          const sheath = smoothstep(0.0, 0.22, v);
+          const tipTaper = Math.pow(Math.sin(Math.PI * Math.pow(v, 0.78)), 0.72);
+          const halfWidth = cfg.maxWidth * (0.14 * (1 - sheath) + tipTaper);
+
+          const spineY = 0.20 + v * cfg.height - Math.pow(v, 2.35) * 0.40;
+          const spineX = cfg.archOut * Math.pow(v, 1.5);
+          const spineZ = cfg.zOffset + Math.sin(v * Math.PI) * 0.14 * Math.sign(cfg.archOut);
+
+          for (let iu = 0; iu <= segsU; iu++) {
+            const u = iu / segsU;
+            const s = (u - 0.5) * 2;
+            const cupDepth = (1 - Math.abs(s)) * 0.07 * Math.sin(v * Math.PI);
+            const veinWave = Math.cos(s * Math.PI * 9) * 0.008 * Math.sin(v * Math.PI);
+
+            const lx = spineX + s * halfWidth;
+            const lz = spineZ + cupDepth + veinWave + Math.abs(s) * 0.05;
+            const ly = spineY;
+
+            positions.push(lx, ly, lz);
+            origPositions.push(lx, ly, lz);
+            uvs.push(u, v);
+
+            const c = new THREE.Color();
+            if (v < 0.5) c.lerpColors(colBase, colMid, v * 2);
+            else c.lerpColors(colMid, colTip, (v - 0.5) * 2);
+            const veinHighlight = Math.pow(Math.max(0, Math.cos(s * Math.PI * 9)), 6) * 0.24 * Math.sin(v * Math.PI);
+            c.lerp(colVein, veinHighlight);
+            colors.push(c.r, c.g, c.b);
+          }
+        }
+
+        for (let iv = 0; iv < segsV; iv++) {
+          for (let iu = 0; iu < segsU; iu++) {
+            const a = iv * (segsU + 1) + iu;
+            const b = (iv + 1) * (segsU + 1) + iu;
+            const c = (iv + 1) * (segsU + 1) + (iu + 1);
+            const d = iv * (segsU + 1) + (iu + 1);
+            indices.push(a, b, d);
+            indices.push(b, c, d);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setIndex(indices);
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        const solidMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.48,
+          metalness: 0.04,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.96
+        });
+        const growthUniforms = attachDirectionalGrowthShader(solidMat, 0x6ee7b7, 0.36);
+        const solidMesh = new THREE.Mesh(geo, solidMat);
+
+        const veinPoints = [];
+        const veinIndices = [0, 5, 10, 15, 20, 25, segsU];
+        for (let iv = 0; iv < segsV; iv++) {
+          veinIndices.forEach((iu) => {
+            const idx1 = iv * (segsU + 1) + iu;
+            const idx2 = (iv + 1) * (segsU + 1) + iu;
+            veinPoints.push(
+              new THREE.Vector3(origPositions[idx1 * 3], origPositions[idx1 * 3 + 1], origPositions[idx1 * 3 + 2] + 0.003),
+              new THREE.Vector3(origPositions[idx2 * 3], origPositions[idx2 * 3 + 1], origPositions[idx2 * 3 + 2] + 0.003)
+            );
+          });
+        }
+
+        const veinGeo = new THREE.BufferGeometry().setFromPoints(veinPoints);
+        const veinMat = new THREE.LineBasicMaterial({
+          color: 0x34d399,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending
+        });
+        const veinLines = new THREE.LineSegments(veinGeo, veinMat);
+
+        const pointsMat = new THREE.PointsMaterial({
+          color: 0xa7f3d0,
+          size: 0.016,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const leafPoints = new THREE.Points(geo, pointsMat);
+
+        const group = new THREE.Group();
+        group.rotation.y = cfg.yaw;
+        group.add(solidMesh, veinLines, leafPoints);
+        plantGroup.add(group);
+
+        leafObjects.push({
+          group,
+          geo,
+          solidMat,
+          growthUniforms,
+          veinLines,
+          veinMat,
+          pointsMat,
+          phase: cfg.phase
+        });
+      });
+    }
+
+    // ============================================================================
+    // 4. HELPER: BUILD STEM WITH PROGRESSIVE SKELETON & BOTANICAL FILL
+    // ============================================================================
+    function createBouquetStem(points, radius = 0.028) {
+      const curve = new THREE.CatmullRomCurve3(points);
+      const tubularSegs = 64;
+      const radialSegs = 10;
+      const geo = new THREE.TubeGeometry(curve, tubularSegs, radius, radialSegs, false);
+
+      const solidMat = new THREE.MeshStandardMaterial({
+        color: 0x1e6b43,
+        roughness: 0.5,
+        transparent: true,
+        opacity: 0
+      });
+      const solidMesh = new THREE.Mesh(geo, solidMat);
+
+      const wireGeo = new THREE.WireframeGeometry(geo);
+      const wireMat = new THREE.LineBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending
+      });
+      const wireLines = new THREE.LineSegments(wireGeo, wireMat);
+
+      plantGroup.add(solidMesh, wireLines);
+      return { curve, geo, solidMat, wireGeo, wireMat };
+    }
+
+    // ============================================================================
+    // 5. 3 GERBERA DAISIES ("I LOVE YOU" TRIAD)
+    // ============================================================================
+    function buildGerberaDaisies() {
+      // Three vibrant Gerbera Daisies symbolizing "I Love You"
+      const gerberaConfigs = [
+        {
+          // #1 Coral-Pink Gerbera (Left-Front Focal)
+          stemPts: [
+            new THREE.Vector3(-0.15, 0.20, 0.12),
+            new THREE.Vector3(-0.48, 1.35, 0.34),
+            new THREE.Vector3(-0.88, 2.48, 0.56)
+          ],
+          tilt: new THREE.Euler(0.62, -0.35, 0.32),
+          scale: 0.92,
+          outerColor: 0xf43f5e, // Vibrant Rose-Coral
+          innerColor: 0xfda4af, // Soft Blush Pink
+          discColor: 0x3b1d14,  // Deep Chocolate-Amber Disc
+          delay: 0.4,
+          noteIndex: 2
+        },
+        {
+          // #2 Warm Peach-Apricot Gerbera (Center-Front Heart)
+          stemPts: [
+            new THREE.Vector3(0.02, 0.20, 0.18),
+            new THREE.Vector3(0.06, 1.15, 0.46),
+            new THREE.Vector3(0.10, 2.02, 0.76)
+          ],
+          tilt: new THREE.Euler(0.76, 0.05, -0.06),
+          scale: 0.98,
+          outerColor: 0xfb7185, // Warm Sunset Pink-Peach
+          innerColor: 0xfed7aa, // Creamy Apricot Glow
+          discColor: 0x451a03,
+          delay: 0.9,
+          noteIndex: 4
+        },
+        {
+          // #3 Golden-Magenta Gerbera (Right-Front Focal)
+          stemPts: [
+            new THREE.Vector3(0.18, 0.20, 0.10),
+            new THREE.Vector3(0.56, 1.30, 0.32),
+            new THREE.Vector3(0.96, 2.38, 0.54)
+          ],
+          tilt: new THREE.Euler(0.60, 0.38, -0.34),
+          scale: 0.90,
+          outerColor: 0xe11d48, // Rich Crimson-Pink
+          innerColor: 0xfde047, // Golden Halo Ring
+          discColor: 0x29150c,
+          delay: 1.4,
+          noteIndex: 5
+        }
+      ];
+
+      gerberaConfigs.forEach((cfg) => {
+        const stem = createBouquetStem(cfg.stemPts, 0.028);
+        const headTip = cfg.stemPts[cfg.stemPts.length - 1];
+
+        const headPivot = new THREE.Group();
+        headPivot.position.copy(headTip);
+        headPivot.rotation.copy(cfg.tilt);
+        headPivot.scale.setScalar(cfg.scale);
+        plantGroup.add(headPivot);
+
+        // Multi-tiered ray florets (outer long petals + inner shorter ring)
+        const petalPositions = [];
+        const petalUvs = [];
+        const petalColors = [];
+        const petalIndices = [];
+
+        const cOuter = new THREE.Color(cfg.outerColor);
+        const cInner = new THREE.Color(cfg.innerColor);
+
+        const tiers = [
+          { count: 34, len: 0.72, width: 0.072, lift: 0.14, phase: 0 },
+          { count: 28, len: 0.52, width: 0.056, lift: 0.22, phase: 0.11 },
+          { count: 22, len: 0.32, width: 0.042, lift: 0.28, phase: 0.22 }
+        ];
+
+        let vertCursor = 0;
+        tiers.forEach((tier) => {
+          for (let p = 0; p < tier.count; p++) {
+            const ang = (p / tier.count) * Math.PI * 2 + tier.phase;
+            const cosA = Math.cos(ang);
+            const sinA = Math.sin(ang);
+            const perpX = -sinA;
+            const perpZ = cosA;
+
+            const segs = 6;
+            for (let s = 0; s <= segs; s++) {
+              const v = s / segs; // 0 = disc edge, 1 = petal tip (matches directional growth shader!)
+              const r = 0.14 + v * tier.len;
+              const archY = Math.sin(v * Math.PI * 0.75) * tier.lift - Math.pow(v, 2.2) * 0.08;
+              const halfW = tier.width * Math.sin(Math.pow(v, 0.65) * Math.PI * 0.88 + 0.18);
+
+              const col = new THREE.Color().lerpColors(cInner, cOuter, smoothstep(0.05, 0.75, v));
+
+              [-1, 1].forEach((side) => {
+                const px = cosA * r + perpX * halfW * side;
+                const pz = sinA * r + perpZ * halfW * side;
+                const py = archY + Math.abs(side) * 0.008;
+
+                petalPositions.push(px, py, pz);
+                petalUvs.push(side * 0.5 + 0.5, v);
+                petalColors.push(col.r, col.g, col.b);
+              });
+
+              if (s < segs) {
+                const row0 = vertCursor + s * 2;
+                const row1 = vertCursor + (s + 1) * 2;
+                petalIndices.push(row0, row1, row0 + 1);
+                petalIndices.push(row1, row1 + 1, row0 + 1);
+              }
+            }
+            vertCursor += (segs + 1) * 2;
+          }
+        });
+
+        const petalGeo = new THREE.BufferGeometry();
+        petalGeo.setIndex(petalIndices);
+        petalGeo.setAttribute('position', new THREE.Float32BufferAttribute(petalPositions, 3));
+        petalGeo.setAttribute('uv', new THREE.Float32BufferAttribute(petalUvs, 2));
+        petalGeo.setAttribute('color', new THREE.Float32BufferAttribute(petalColors, 3));
+        petalGeo.computeVertexNormals();
+
+        const petalMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.45,
+          metalness: 0.02,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.98
+        });
+        const growthUniforms = attachDirectionalGrowthShader(petalMat, cfg.innerColor, 0.18);
+        const petalMesh = new THREE.Mesh(petalGeo, petalMat);
+
+        // Central seed disc with golden pollen ring
+        const discGeo = new THREE.SphereGeometry(0.18, 20, 12);
+        discGeo.scale(1.0, 0.45, 1.0);
+        const discMat = new THREE.MeshStandardMaterial({
+          color: cfg.discColor,
+          emissive: 0x451a03,
+          emissiveIntensity: 0.08,
+          roughness: 0.72,
+          transparent: true,
+          opacity: 0
+        });
+        const discMesh = new THREE.Mesh(discGeo, discMat);
+        discMesh.position.y = 0.04;
+
+        // Wireframe & vertex points skeleton
+        const wireGeo = new THREE.WireframeGeometry(petalGeo);
+        const wireMat = new THREE.LineBasicMaterial({
+          color: cfg.innerColor,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending
+        });
+        const wireLines = new THREE.LineSegments(wireGeo, wireMat);
+
+        const pointsMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.018,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const pointsObj = new THREE.Points(petalGeo, pointsMat);
+
+        headPivot.add(petalMesh, discMesh, wireLines, pointsObj);
+
+        const record = {
+          type: 'gerbera',
+          stem,
+          headPivot,
+          petalMat,
+          growthUniforms,
+          discMat,
+          wireGeo,
+          wireMat,
+          pointsMat,
+          delay: cfg.delay,
+          baseRotX: cfg.tilt.x,
+          baseRotZ: cfg.tilt.z,
+          velZ: 0,
+          velX: 0,
+          angZ: 0,
+          angX: 0,
+          chimePulse: 0
+        };
+        petalMesh.userData.interactTarget = { type: 'flower', ref: record, noteIndex: cfg.noteIndex };
+        interactiveHitMeshes.push(petalMesh);
+        bouquetFlowers.push(record);
+      });
+    }
+
+    // ============================================================================
+    // 6. 2 STARGAZER ORIENTAL LILIES (SPOTTED CRIMSON-PINK & WHITE MARGIN PETALS)
+    // ============================================================================
+    function buildStargazerLilies() {
+      const lilyConfigs = [
+        {
+          // Tall Back-Left Stargazer Lily
+          stemPts: [
+            new THREE.Vector3(-0.12, 0.20, -0.12),
+            new THREE.Vector3(-0.35, 1.65, -0.22),
+            new THREE.Vector3(-0.62, 3.25, -0.26)
+          ],
+          tilt: new THREE.Euler(0.55, -0.28, 0.25),
+          scale: 1.02,
+          delay: 1.1,
+          noteIndex: 7
+        },
+        {
+          // Mid-Right Stargazer Lily
+          stemPts: [
+            new THREE.Vector3(0.14, 0.20, -0.08),
+            new THREE.Vector3(0.45, 1.50, -0.14),
+            new THREE.Vector3(0.84, 2.88, -0.12)
+          ],
+          tilt: new THREE.Euler(0.58, 0.35, -0.28),
+          scale: 0.94,
+          delay: 1.65,
+          noteIndex: 8
+        }
+      ];
+
+      lilyConfigs.forEach((cfg) => {
+        const stem = createBouquetStem(cfg.stemPts, 0.032);
+        const headTip = cfg.stemPts[cfg.stemPts.length - 1];
+
+        const headPivot = new THREE.Group();
+        headPivot.position.copy(headTip);
+        headPivot.rotation.copy(cfg.tilt);
+        headPivot.scale.setScalar(cfg.scale);
+        plantGroup.add(headPivot);
+
+        // 6 Broad, gracefully recurved Oriental Lily tepals with spotted crimson center & white edges
+        const positions = [];
+        const uvs = [];
+        const colors = [];
+        const indices = [];
+
+        const cThroat = new THREE.Color(0x84cc16);  // Lime-green nectar throat
+        const cCrimson = new THREE.Color(0xdb2777); // Rich Stargazer magenta-crimson
+        const cSpot = new THREE.Color(0x500724);    // Deep burgundy spots
+        const cMargin = new THREE.Color(0xfff1f2);  // Crisp blush-white petal margin
+
+        const tepalCount = 6;
+        const segsU = 14;
+        const segsV = 22;
+        let vertOffset = 0;
+
+        for (let p = 0; p < tepalCount; p++) {
+          const isInner = p % 2 === 1;
+          const ang = (p / tepalCount) * Math.PI * 2;
+          const cosA = Math.cos(ang);
+          const sinA = Math.sin(ang);
+          const perpX = -sinA;
+          const perpZ = cosA;
+
+          const length = isInner ? 1.02 : 1.08;
+          const maxW = isInner ? 0.27 : 0.23;
+
+          for (let iv = 0; iv <= segsV; iv++) {
+            const v = iv / segsV; // 0 = base, 1 = recurved tip
+            const r = 0.06 + v * length;
+            // Trumpet opening followed by dramatic backward recurve at the tip
+            const trumpetY = Math.sin(v * Math.PI * 0.62) * 0.42 - Math.pow(Math.max(0, v - 0.55), 2.0) * 0.78;
+            const widthProfile = Math.sin(Math.pow(v, 0.68) * Math.PI) * maxW;
+
+            for (let iu = 0; iu <= segsU; iu++) {
+              const u = iu / segsU;
+              const s = (u - 0.5) * 2; // -1 to 1 across tepal width
+              const ruffle = Math.sin(v * Math.PI * 5) * 0.015 * Math.pow(Math.abs(s), 1.5);
+              const keel = (1 - Math.abs(s)) * 0.035 * Math.sin(v * Math.PI);
+
+              const px = cosA * r + perpX * widthProfile * s;
+              const pz = sinA * r + perpZ * widthProfile * s;
+              const py = trumpetY - keel + ruffle + (isInner ? 0.02 : 0);
+
+              positions.push(px, py, pz);
+              uvs.push(u, v);
+
+              // Color blending: lime throat -> vibrant pink/crimson body -> white margins + spots
+              const col = new THREE.Color();
+              if (v < 0.22) {
+                col.lerpColors(cThroat, cCrimson, v / 0.22);
+              } else {
+                col.copy(cCrimson);
+              }
+              const edgeFade = smoothstep(0.55, 0.96, Math.abs(s)) + smoothstep(0.82, 1.0, v) * 0.5;
+              col.lerp(cMargin, Math.min(1, edgeFade));
+
+              // Procedural dark magenta-burgundy spots on the lower-mid tepal
+              if (v > 0.18 && v < 0.72 && Math.abs(s) < 0.68) {
+                const spotHash = Math.sin(p * 17.3 + iv * 3.7 + iu * 5.1) * Math.cos(iv * 2.9 - iu * 4.3);
+                if (spotHash > 0.58) {
+                  col.lerp(cSpot, 0.85);
+                }
+              }
+              colors.push(col.r, col.g, col.b);
+            }
+          }
+
+          for (let iv = 0; iv < segsV; iv++) {
+            for (let iu = 0; iu < segsU; iu++) {
+              const a = vertOffset + iv * (segsU + 1) + iu;
+              const b = vertOffset + (iv + 1) * (segsU + 1) + iu;
+              const c = vertOffset + (iv + 1) * (segsU + 1) + (iu + 1);
+              const d = vertOffset + iv * (segsU + 1) + (iu + 1);
+              indices.push(a, b, d);
+              indices.push(b, c, d);
+            }
+          }
+          vertOffset += (segsV + 1) * (segsU + 1);
+        }
+
+        const petalGeo = new THREE.BufferGeometry();
+        petalGeo.setIndex(indices);
+        petalGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        petalGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        petalGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        petalGeo.computeVertexNormals();
+
+        const petalMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.40,
+          metalness: 0.01,
+          sheen: new THREE.Color(0xfce7f3),
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.98
+        });
+        const growthUniforms = attachDirectionalGrowthShader(petalMat, 0xf472b6, 0.18);
+        const petalMesh = new THREE.Mesh(petalGeo, petalMat);
+
+        // 6 Prominent pollen-tipped stamens + central green-tipped stigma
+        const stamenGroup = new THREE.Group();
+        const filamentMat = new THREE.MeshStandardMaterial({
+          color: 0xd9f99d,
+          transparent: true,
+          opacity: 0
+        });
+        const antherMat = new THREE.MeshStandardMaterial({
+          color: 0xd97706,
+          emissive: 0x92400e,
+          emissiveIntensity: 0.12,
+          transparent: true,
+          opacity: 0
+        });
+
+        for (let s = 0; s < 6; s++) {
+          const ang = (s / 6) * Math.PI * 2 + 0.25;
+          const filGeo = new THREE.CylinderGeometry(0.008, 0.012, 0.58, 6);
+          filGeo.translate(0, 0.29, 0);
+          const fil = new THREE.Mesh(filGeo, filamentMat);
+          fil.rotation.z = Math.cos(ang) * 0.34;
+          fil.rotation.x = Math.sin(ang) * 0.34;
+
+          const anthGeo = new THREE.SphereGeometry(0.024, 8, 8);
+          anthGeo.scale(1.0, 2.8, 0.8);
+          const anth = new THREE.Mesh(anthGeo, antherMat);
+          anth.position.set(Math.sin(fil.rotation.z) * -0.58, Math.cos(fil.rotation.z) * 0.58, Math.sin(fil.rotation.x) * 0.58);
+          anth.rotation.z = ang;
+          stamenGroup.add(fil, anth);
+        }
+
+        const wireGeo = new THREE.WireframeGeometry(petalGeo);
+        const wireMat = new THREE.LineBasicMaterial({
+          color: 0xf9a8d4,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending
+        });
+        const wireLines = new THREE.LineSegments(wireGeo, wireMat);
+
+        const pointsMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.02,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const pointsObj = new THREE.Points(petalGeo, pointsMat);
+
+        headPivot.add(petalMesh, stamenGroup, wireLines, pointsObj);
+
+        const record = {
+          type: 'lily',
+          stem,
+          headPivot,
+          petalMat,
+          growthUniforms,
+          filamentMat,
+          antherMat,
+          wireGeo,
+          wireMat,
+          pointsMat,
+          delay: cfg.delay,
+          baseRotX: cfg.tilt.x,
+          baseRotZ: cfg.tilt.z,
+          velZ: 0,
+          velX: 0,
+          angZ: 0,
+          angX: 0,
+          chimePulse: 0
+        };
+        petalMesh.userData.interactTarget = { type: 'flower', ref: record, noteIndex: cfg.noteIndex };
+        interactiveHitMeshes.push(petalMesh);
+        bouquetFlowers.push(record);
+      });
+    }
+
+    // ============================================================================
+    // 7. 2 LUSH HYDRANGEA POM-POM CLUSTERS (PERIWINKLE-BLUE & LAVENDER-VIOLET)
+    // ============================================================================
+    function buildHydrangeaClusters() {
+      const hydrangeaConfigs = [
+        {
+          // Left-Mid Lush Periwinkle-Blue Hydrangea
+          stemPts: [
+            new THREE.Vector3(-0.20, 0.20, 0.02),
+            new THREE.Vector3(-0.68, 1.15, -0.02),
+            new THREE.Vector3(-1.18, 1.98, -0.05)
+          ],
+          palette: [0x60a5fa, 0x818cf8, 0xa5b4fc, 0x93c5fd],
+          radius: 0.62,
+          floretCount: 54,
+          delay: 0.7,
+          noteIndex: 1
+        },
+        {
+          // Right-Back Soft Lavender-Violet Hydrangea
+          stemPts: [
+            new THREE.Vector3(0.22, 0.20, -0.06),
+            new THREE.Vector3(0.75, 1.25, -0.18),
+            new THREE.Vector3(1.28, 2.15, -0.26)
+          ],
+          palette: [0xc084fc, 0xa78bfa, 0xe879f9, 0xd8b4fe],
+          radius: 0.58,
+          floretCount: 50,
+          delay: 1.25,
+          noteIndex: 6
+        }
+      ];
+
+      // Shared 4-petaled Hydrangea floret geometry
+      const floretPositions = [];
+      const floretUvs = [];
+      const floretIndices = [];
+      let vIdx = 0;
+
+      for (let p = 0; p < 4; p++) {
+        const ang = (p / 4) * Math.PI * 2 + 0.4;
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        const perpX = -sinA;
+        const perpZ = cosA;
+
+        // Diamond-rounded sepal with 4 vertices (base, left, tip, right)
+        const base = [cosA * 0.015, 0, sinA * 0.015];
+        const left = [cosA * 0.075 + perpX * 0.068, 0.018, sinA * 0.075 + perpZ * 0.068];
+        const tip = [cosA * 0.145, 0.008, sinA * 0.145];
+        const right = [cosA * 0.075 - perpX * 0.068, 0.018, sinA * 0.075 - perpZ * 0.068];
+
+        floretPositions.push(...base, ...left, ...tip, ...right);
+        floretUvs.push(0.5, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 0.5);
+        floretIndices.push(vIdx, vIdx + 1, vIdx + 2, vIdx, vIdx + 2, vIdx + 3);
+        vIdx += 4;
+      }
+
+      const singleFloretGeo = new THREE.BufferGeometry();
+      singleFloretGeo.setIndex(floretIndices);
+      singleFloretGeo.setAttribute('position', new THREE.Float32BufferAttribute(floretPositions, 3));
+      singleFloretGeo.setAttribute('uv', new THREE.Float32BufferAttribute(floretUvs, 2));
+      singleFloretGeo.computeVertexNormals();
+
+      hydrangeaConfigs.forEach((cfg) => {
+        const stem = createBouquetStem(cfg.stemPts, 0.032);
+        const clusterCenter = cfg.stemPts[cfg.stemPts.length - 1];
+
+        const clusterPivot = new THREE.Group();
+        clusterPivot.position.copy(clusterCenter);
+        plantGroup.add(clusterPivot);
+
+        // Invisible hit sphere for easy tapping/hovering on the hydrangea pom-pom
+        const hitSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(cfg.radius * 1.05, 12, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        clusterPivot.add(hitSphere);
+
+        const florets = [];
+        // Distribute florets over a dome hemisphere using Fibonacci lattice
+        for (let i = 0; i < cfg.floretCount; i++) {
+          const yNorm = 1 - (i / (cfg.floretCount - 1)) * 1.25; // Upper 65% of sphere
+          const rSlice = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
+          const theta = i * 2.3999632; // Golden angle
+
+          const nx = Math.cos(theta) * rSlice;
+          const ny = yNorm;
+          const nz = Math.sin(theta) * rSlice;
+
+          const fColor = cfg.palette[i % cfg.palette.length];
+          const fMat = new THREE.MeshStandardMaterial({
+            color: fColor,
+            emissive: fColor,
+            emissiveIntensity: 0.02,
+            roughness: 0.48,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0
+          });
+
+          const fMesh = new THREE.Mesh(singleFloretGeo, fMat);
+          const dist = cfg.radius * (0.86 + Math.random() * 0.22);
+          fMesh.position.set(nx * dist, ny * dist, nz * dist);
+          fMesh.lookAt(nx * (dist + 1), ny * (dist + 1), nz * (dist + 1));
+          fMesh.rotateX(Math.PI * 0.5);
+          fMesh.rotateY(Math.random() * Math.PI);
+          fMesh.scale.setScalar(0.85 + Math.random() * 0.35);
+
+          clusterPivot.add(fMesh);
+          florets.push({ mesh: fMesh, mat: fMat, heightOrder: (ny + 1.25) / 2.25 });
+        }
+
+        // Outer point-cloud dome skeleton during growth
+        const domeGeo = new THREE.IcosahedronGeometry(cfg.radius * 1.04, 2);
+        const wireGeo = new THREE.WireframeGeometry(domeGeo);
+        const wireMat = new THREE.LineBasicMaterial({
+          color: cfg.palette[0],
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending
+        });
+        const wireLines = new THREE.LineSegments(wireGeo, wireMat);
+
+        const pointsMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.022,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const pointsObj = new THREE.Points(domeGeo, pointsMat);
+        clusterPivot.add(wireLines, pointsObj);
+
+        const record = {
+          type: 'hydrangea',
+          stem,
+          headPivot: clusterPivot,
+          florets,
+          wireGeo,
+          wireMat,
+          pointsMat,
+          delay: cfg.delay,
+          baseRotX: 0,
+          baseRotZ: 0,
+          velZ: 0,
+          velX: 0,
+          angZ: 0,
+          angX: 0,
+          chimePulse: 0
+        };
+        hitSphere.userData.interactTarget = { type: 'flower', ref: record, noteIndex: cfg.noteIndex };
+        interactiveHitMeshes.push(hitSphere);
+        bouquetFlowers.push(record);
+      });
+    }
+
+    // ============================================================================
+    // 8. DELICATE BABY'S BREATH (GYPSOPHILA) FILLER SPRIGS
+    // ============================================================================
+    function buildBabysBreath() {
+      const branchGroup = new THREE.Group();
+      const linePts = [];
+      const blossomPositions = [];
+      const blossomColors = [];
+
+      const cBlossomWhite = new THREE.Color(0xffffff);
+      const cBlossomBlush = new THREE.Color(0xfce7f3);
+
+      // 7 airy branching sprigs tucked around the bouquet
+      const sprigOrigins = [
+        new THREE.Vector3(-0.35, 1.35, 0.25),
+        new THREE.Vector3(0.38, 1.45, 0.28),
+        new THREE.Vector3(-0.15, 1.85, -0.28),
+        new THREE.Vector3(0.45, 1.95, -0.22),
+        new THREE.Vector3(-0.55, 2.05, 0.12),
+        new THREE.Vector3(0.12, 2.35, 0.22),
+        new THREE.Vector3(-0.22, 2.65, -0.08)
+      ];
+
+      sprigOrigins.forEach((origin) => {
+        for (let b = 0; b < 7; b++) {
+          const tip = new THREE.Vector3(
+            origin.x + (Math.random() - 0.5) * 0.95,
+            origin.y + 0.35 + Math.random() * 0.85,
+            origin.z + (Math.random() - 0.5) * 0.95
+          );
+          linePts.push(origin.clone(), tip.clone());
+
+          // Cluster of tiny starlike white blossoms at each twig tip
+          for (let k = 0; k < 4; k++) {
+            const bx = tip.x + (Math.random() - 0.5) * 0.18;
+            const by = tip.y + (Math.random() - 0.5) * 0.18;
+            const bz = tip.z + (Math.random() - 0.5) * 0.18;
+            blossomPositions.push(bx, by, bz);
+
+            const col = Math.random() > 0.35 ? cBlossomWhite : cBlossomBlush;
+            blossomColors.push(col.r, col.g, col.b);
+          }
+        }
+      });
+
+      const twigGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+      const twigMat = new THREE.LineBasicMaterial({
+        color: 0x6ee7b7,
+        transparent: true,
+        opacity: 0
+      });
+      const twigLines = new THREE.LineSegments(twigGeo, twigMat);
+
+      const blossomGeo = new THREE.BufferGeometry();
+      blossomGeo.setAttribute('position', new THREE.Float32BufferAttribute(blossomPositions, 3));
+      blossomGeo.setAttribute('color', new THREE.Float32BufferAttribute(blossomColors, 3));
+
+      const blossomMat = new THREE.PointsMaterial({
+        size: 0.068,
+        map: createPinpointSparkTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const blossomPoints = new THREE.Points(blossomGeo, blossomMat);
+
+      branchGroup.add(twigLines, blossomPoints);
+      plantGroup.add(branchGroup);
+
+      babysBreathData = { twigMat, blossomMat };
+    }
+
+    // ============================================================================
+    // 9. SPARSE TWINKLING SPARKS & INTERACTIVE POLLEN MOTES
+    // ============================================================================
+    let ambientSparks = null;
+    const interactiveMotes = [];
+
+    function createPinpointSparkTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 32;
+      canvas.height = 32;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.85)');
+      grad.addColorStop(0.65, 'rgba(255, 235, 245, 0.25)');
+      grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 32, 32);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function buildSparks() {
+      const sparkCount = 68;
+      const sPos = new Float32Array(sparkCount * 3);
+      const sBasePos = new Float32Array(sparkCount * 3);
+      const sColors = new Float32Array(sparkCount * 3);
+      const sSeeds = new Float32Array(sparkCount * 3);
+
+      const cWhite = new THREE.Color(0xffffff);
+      const cBlush = new THREE.Color(0xfce7f3);
+      const cPaleGold = new THREE.Color(0xfef3c7);
+
+      for (let i = 0; i < sparkCount; i++) {
+        const x = (Math.random() - 0.5) * 6.2;
+        const y = Math.random() * 5.8 - 0.1;
+        const z = (Math.random() - 0.5) * 5.2;
+
+        sPos[i * 3] = x;
+        sPos[i * 3 + 1] = y;
+        sPos[i * 3 + 2] = z;
+
+        sBasePos[i * 3] = x;
+        sBasePos[i * 3 + 1] = y;
+        sBasePos[i * 3 + 2] = z;
+
+        sSeeds[i * 3] = Math.random() * Math.PI * 2;
+        sSeeds[i * 3 + 1] = 1.6 + Math.random() * 2.4;
+        sSeeds[i * 3 + 2] = 0.06 + Math.random() * 0.12;
+
+        const pick = Math.random();
+        const c = pick < 0.6 ? cWhite : (pick < 0.85 ? cBlush : cPaleGold);
+        sColors[i * 3] = c.r;
+        sColors[i * 3 + 1] = c.g;
+        sColors[i * 3 + 2] = c.b;
+      }
+
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+      sGeo.setAttribute('color', new THREE.BufferAttribute(sColors, 3));
+
+      const sMat = new THREE.PointsMaterial({
+        size: 0.064,
+        map: createPinpointSparkTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const sPoints = new THREE.Points(sGeo, sMat);
+      plantGroup.add(sPoints);
+      ambientSparks = { points: sPoints, geo: sGeo, mat: sMat, basePos: sBasePos, seeds: sSeeds, count: sparkCount };
+    }
+
+    function spawnSparkleMote(worldPos, count = 4, brightGold = false) {
+      for (let i = 0; i < count; i++) {
+        if (interactiveMotes.length > 90) {
+          const oldest = interactiveMotes.shift();
+          scene.remove(oldest.mesh);
+          oldest.mesh.geometry.dispose();
+          oldest.mesh.material.dispose();
+        }
+        const geo = new THREE.SphereGeometry(0.014 + Math.random() * 0.01, 6, 6);
+        const mat = new THREE.MeshBasicMaterial({
+          color: brightGold ? 0xfef08a : 0xfce7f3,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(worldPos);
+        mesh.position.x += (Math.random() - 0.5) * 0.24;
+        mesh.position.y += (Math.random() - 0.5) * 0.24;
+        mesh.position.z += (Math.random() - 0.5) * 0.24;
+        scene.add(mesh);
+
+        interactiveMotes.push({
+          mesh,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 0.45,
+            0.22 + Math.random() * 0.45,
+            (Math.random() - 0.5) * 0.45
+          ),
+          life: 1.0
+        });
+      }
+    }
+
+    // Build the entire 3D Botanical Bouquet
+    buildSoilMound();
+    buildLilyOfTheValleyBouquetStems();
+    buildBasalLeaves();
+    buildGerberaDaisies();
+    buildStargazerLilies();
+    buildHydrangeaClusters();
+    buildBabysBreath();
+    buildSparks();
+
+    // ============================================================================
+    // 10. RAYCASTING & INTERACTIVE POINTER / TOUCH HANDLERS
+    // ============================================================================
+    const raycaster = new THREE.Raycaster();
+    const interactionPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function updatePointerNDC(clientX, clientY) {
+      state.mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+      state.mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+      state.hasPointer = true;
+
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      interactionPlane.setFromNormalAndCoplanarPoint(camDir.negate(), new THREE.Vector3(0.1, 0.45, 0));
+
+      raycaster.setFromCamera(state.mouseNDC, camera);
+      const hitPoint = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(interactionPlane, hitPoint)) {
+        state.prevMouseWorld.copy(state.mouseWorld);
+        state.mouseWorld.copy(hitPoint);
+        state.mouseVelocity.subVectors(state.mouseWorld, state.prevMouseWorld);
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      updatePointerNDC(e.clientX, e.clientY);
+      initAudio();
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      updatePointerNDC(e.clientX, e.clientY);
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist < 7) {
+        updatePointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(state.mouseNDC, camera);
+        const intersects = raycaster.intersectObjects(interactiveHitMeshes, false);
+
+        if (intersects.length > 0) {
+          const hitObj = intersects[0].object;
+          const target = hitObj.userData.interactTarget;
+          if (target && target.ref) {
+            const flower = target.ref;
+            flower.velZ += (Math.random() > 0.5 ? 1 : -1) * 3.4;
+            flower.velX += (Math.random() - 0.5) * 2.5;
+            flower.chimePulse = 1.0;
+
+            const worldPos = new THREE.Vector3();
+            const pivot = flower.bellPivot || flower.headPivot;
+            pivot.getWorldPosition(worldPos);
+            spawnSparkleMote(worldPos, 12, true);
+            playFloralChime(target.noteIndex);
+          }
+        }
+      }
+    });
+
+    // ============================================================================
+    // 11. SIDE-DOCKED SETTINGS DRAWER & HUD CONTROLS
+    // ============================================================================
+    const stageLabelEl = document.getElementById('compile-stage-label');
+    const percentEl = document.getElementById('compile-percent');
+    const compileBarEl = document.getElementById('compile-bar');
+    const statusDotEl = document.getElementById('status-dot');
+
+    // Side Settings Drawer Toggle -> Starts hidden during blooming, pops open when finished, and stays toggleable anytime
+    const hudPanel = document.getElementById('hud-panel');
+    const hudToggleLabel = document.getElementById('hud-toggle-label');
+    let hudVisible = false;
+    let hudAutoPopped = false;
+
+    function setHudDrawerOpen(open) {
+      hudVisible = open;
+      if (hudVisible) {
+        hudPanel.classList.remove('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+        hudPanel.classList.add('translate-x-0', 'opacity-100');
+        hudToggleLabel.textContent = 'HIDE UI';
+      } else {
+        hudPanel.classList.remove('translate-x-0', 'opacity-100');
+        hudPanel.classList.add('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+        hudToggleLabel.textContent = 'SETTINGS';
+      }
+    }
+
+    document.getElementById('btn-toggle-hud').addEventListener('click', () => {
+      setHudDrawerOpen(!hudVisible);
+    });
+
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      state.compileTime = 0;
+      state.isCompiling = true;
+      hudAutoPopped = false;
+      setHudDrawerOpen(false);
+      statusDotEl.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]';
+    });
+
+    function resetCameraView() {
+      camera.position.copy(DEFAULT_CAM_POS);
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.update();
+    }
+
+    document.getElementById('btn-reset-view').addEventListener('click', resetCameraView);
+
+    const modeBadgeEl = document.getElementById('mode-badge');
+    const modeNames = {
+      hybrid: 'HYBRID SHADER',
+      wireframe: 'POINT-LINE MESH',
+      botanical: 'BOTANICAL PEARL',
+      night: 'BIOLUMINESCENT'
+    };
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach((b) => {
+          b.className = 'mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-left transition-all bg-white/5 text-slate-300 border border-white/5 hover:bg-white/10 cursor-pointer';
+        });
+        btn.className = 'mode-btn active px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-left transition-all bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 cursor-pointer';
+        state.viewMode = btn.dataset.mode;
+        modeBadgeEl.textContent = modeNames[state.viewMode];
+        applyRenderModeAtmosphere();
+      });
+    });
+
+    function applyRenderModeAtmosphere() {
+      const g = state.overallGlow;
+      if (state.viewMode === 'wireframe') {
+        scene.background.setHex(0x040406);
+        scene.fog.color.setHex(0x040406);
+        bloomPass.strength = 0.85 * g;
+        bloomPass.threshold = 0.35;
+      } else if (state.viewMode === 'botanical') {
+        scene.background.setHex(0x060908);
+        scene.fog.color.setHex(0x060908);
+        bloomPass.strength = 0.16 * g;
+        bloomPass.threshold = 0.78;
+      } else if (state.viewMode === 'night') {
+        scene.background.setHex(0x03060b);
+        scene.fog.color.setHex(0x03060b);
+        bloomPass.strength = 0.72 * g;
+        bloomPass.threshold = 0.38;
+      } else {
+        scene.background.setHex(0x050507);
+        scene.fog.color.setHex(0x050507);
+        bloomPass.strength = 0.36 * g;
+        bloomPass.threshold = 0.55;
+      }
+    }
+
+    const sliderSpeed = document.getElementById('slider-speed');
+    const valSpeed = document.getElementById('val-speed');
+    sliderSpeed.addEventListener('input', (e) => {
+      state.compileSpeed = parseFloat(e.target.value);
+      valSpeed.textContent = state.compileSpeed.toFixed(2) + 'x';
+    });
+
+    const sliderOverallGlow = document.getElementById('slider-overall-glow');
+    const valOverallGlow = document.getElementById('val-overall-glow');
+    sliderOverallGlow.addEventListener('input', (e) => {
+      state.overallGlow = parseFloat(e.target.value);
+      valOverallGlow.textContent = state.overallGlow.toFixed(2) + 'x';
+      applyRenderModeAtmosphere();
+    });
+
+    const sliderWind = document.getElementById('slider-wind');
+    const valWind = document.getElementById('val-wind');
+    sliderWind.addEventListener('input', (e) => {
+      state.windIntensity = parseFloat(e.target.value);
+      valWind.textContent = state.windIntensity.toFixed(1) + 'x';
+    });
+
+    const sliderGlow = document.getElementById('slider-glow');
+    const valGlow = document.getElementById('val-glow');
+    sliderGlow.addEventListener('input', (e) => {
+      state.wireframeGlow = parseFloat(e.target.value);
+      valGlow.textContent = state.wireframeGlow.toFixed(2) + 'x';
+    });
+
+    document.getElementById('toggle-rotate').addEventListener('change', (e) => {
+      state.autoRotate = e.target.checked;
+      controls.autoRotate = state.autoRotate;
+    });
+
+    document.getElementById('toggle-sound').addEventListener('change', (e) => {
+      state.soundEnabled = e.target.checked;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ============================================================================
+    // 12. MAIN 60FPS ANIMATION LOOP & BOTTOM-UP BOUQUET BLOOM ENGINE
+    // ============================================================================
+    const clock = new THREE.Clock();
+
+    function updateCompileSequence(t) {
+      const totalDuration = 13.0;
+      const pct = Math.min(100, Math.round((t / totalDuration) * 100));
+      percentEl.textContent = pct + '%';
+      compileBarEl.style.width = pct + '%';
+
+      if (t < 2.2) {
+        stageLabelEl.textContent = 'PLANTING SEEDS OF LOVE...';
+      } else if (t < 5.4) {
+        stageLabelEl.textContent = 'GROWING STEMS & LEAVES FOR YOU...';
+      } else if (t < totalDuration) {
+        stageLabelEl.textContent = 'BLOOMING YOUR BOUQUET...';
+      } else {
+        statusDotEl.className = 'w-2 h-2 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185]';
+        state.isCompiling = false;
+        if (!hudAutoPopped) {
+          hudAutoPopped = true;
+          setHudDrawerOpen(true);
+        }
+      }
+
+      const isWireOnly = state.viewMode === 'wireframe';
+      const isBotanical = state.viewMode === 'botanical';
+      const isNight = state.viewMode === 'night';
+      const glowMult = state.wireframeGlow;
+      const overallG = state.overallGlow;
+
+      // 1. Soil & Moss Mound
+      const soilWireProg = smoothstep(0.2, 1.5, t);
+      const soilSolidProg = smoothstep(0.9, 2.4, t);
+      if (soilData) {
+        soilData.soilSolidMat.opacity = isWireOnly ? 0.15 : soilSolidProg * 0.98;
+        soilData.aoMat.opacity = isWireOnly ? 0.0 : soilSolidProg * 0.72;
+        soilData.granMat.opacity = isWireOnly ? 0.45 : soilSolidProg * 0.85;
+        const baseSoilWire = isWireOnly ? 0.65 : (isBotanical ? 0.03 : (isNight ? 0.40 : 0.20));
+        soilData.contourMat.opacity = Math.min(1, soilWireProg * baseSoilWire * glowMult);
+      }
+
+      // 2. Lily of the Valley Stems (bottom-to-top skeleton first, green color follows)
+      lotvStemObjects.forEach((stemObj) => {
+        const sT = t - stemObj.timeOffset;
+        const skelProg = smoothstep(2.0, 4.8, sT);
+        const colProg = smoothstep(2.45, 5.3, sT);
+
+        stemObj.geometry.setDrawRange(0, Math.floor(stemObj.geometry.index.count * colProg));
+        stemObj.spineLine.geometry.setDrawRange(0, Math.floor(101 * skelProg));
+        stemObj.wireLines.geometry.setDrawRange(0, Math.floor(stemObj.wireLines.geometry.attributes.position.count * skelProg));
+
+        const activePulse = skelProg * (1.0 - smoothstep(4.2, 5.8, sT) * (isWireOnly ? 0.0 : 0.82));
+        const restingWire = isBotanical ? 0.03 : (isWireOnly ? 0.95 : (isNight ? 0.65 : 0.30));
+
+        stemObj.solidMat.opacity = isWireOnly ? 0.0 : smoothstep(2.4, 3.0, sT);
+        stemObj.wireMat.opacity = Math.min(1, Math.max(activePulse * 0.55, restingWire * colProg) * glowMult);
+        stemObj.spineMat.opacity = Math.min(1, Math.max(activePulse * 0.95, (isWireOnly ? 0.9 : 0.10) * colProg) * glowMult);
+      });
+
+      // 3. Basal Foliage Leaves
+      const leafSkel = smoothstep(2.1, 4.9, t);
+      const leafCol = smoothstep(2.55, 5.45, t);
+      leafObjects.forEach((leaf) => {
+        leaf.geo.setDrawRange(0, Math.floor(leaf.geo.index.count * leafSkel));
+        leaf.growthUniforms.uGrowProgress.value = leafCol * 1.18;
+        leaf.veinLines.geometry.setDrawRange(0, Math.floor(leaf.veinLines.geometry.attributes.position.count * leafSkel));
+
+        const activePulse = leafSkel * (1.0 - smoothstep(4.4, 6.0, t) * (isWireOnly ? 0.0 : 0.78));
+        const restingVein = isWireOnly ? 0.92 : (isBotanical ? 0.08 : (isNight ? 0.62 : 0.35));
+
+        leaf.solidMat.opacity = isWireOnly ? 0.0 : 0.96;
+        leaf.veinMat.opacity = Math.min(1, Math.max(activePulse * 0.80, restingVein * leafCol) * glowMult);
+        leaf.pointsMat.opacity = Math.min(1, Math.max(activePulse * 0.85, (isWireOnly ? 0.75 : 0.0) * leafCol) * glowMult);
+      });
+
+      // 4. Lily of the Valley Nodding Bells (Bottom-to-top along all 3 stems)
+      bellObjects.forEach((bell) => {
+        const bellStart = 4.4 + bell.timeOffset + bell.t * 3.6;
+        const pointsProg = smoothstep(bellStart, bellStart + 0.65, t);
+        const wireProg = smoothstep(bellStart + 0.25, bellStart + 1.35, t);
+        const colorFollowProg = smoothstep(bellStart + 0.85, bellStart + 3.65, t);
+
+        bell.floretRoot.visible = pointsProg > 0.001;
+        bell.floretRoot.scale.setScalar(0.28 + 0.72 * smoothstep(0, 1, wireProg));
+
+        bell.pedicelWireGeo.setDrawRange(0, Math.floor(bell.pedicelWireGeo.attributes.position.count * wireProg));
+        bell.pedicelGeo.setDrawRange(0, Math.floor(bell.pedicelGeo.index.count * colorFollowProg));
+        bell.bellWireGeo.setDrawRange(0, Math.floor(bell.bellWireGeo.attributes.position.count * wireProg));
+        bell.bellGrowthUniforms.uGrowProgress.value = colorFollowProg * 1.2;
+
+        const wirePeak = wireProg * (1.0 - colorFollowProg * (isWireOnly ? 0.0 : 0.84));
+        const restingWire = isWireOnly ? 0.88 : (isBotanical ? 0.02 : (isNight ? 0.48 : 0.18));
+        bell.bellWireMat.opacity = Math.min(1, Math.max(wirePeak * 0.72, colorFollowProg * restingWire) * glowMult);
+
+        const pointPeak = pointsProg * (1.0 - colorFollowProg * (isWireOnly ? 0.0 : 0.88));
+        const restingPoint = isWireOnly ? 0.95 : (isBotanical ? 0.0 : (isNight ? 0.62 : 0.22));
+        bell.bellPointsMat.opacity = Math.min(1, Math.max(pointPeak * 0.88, colorFollowProg * restingPoint) * glowMult);
+        bell.pedicelWireMat.opacity = Math.min(1, wireProg * (1.0 - colorFollowProg * (isWireOnly ? 0.0 : 0.75)) * 0.65 * glowMult);
+
+        bell.bellSolidMat.opacity = isWireOnly ? 0.0 : 0.96;
+        bell.pedicelMat.opacity = isWireOnly ? 0.0 : colorFollowProg;
+
+        const innerFade = smoothstep(bellStart + 1.1, bellStart + 3.3, t);
+        bell.stamenMat.opacity = isWireOnly ? 0.0 : innerFade;
+        bell.stamenGroup.scale.setScalar(0.45 + 0.55 * innerFade);
+
+        const baseEmissive = isNight ? 0.14 : (isBotanical ? 0.008 : 0.03);
+        bell.bellSolidMat.emissiveIntensity = baseEmissive * overallG + bell.chimePulse * 0.35;
+      });
+
+      // 5. Bouquet Accent Flowers: 3 Gerberas, 2 Stargazer Lilies, 2 Hydrangeas
+      bouquetFlowers.forEach((fl) => {
+        const stemStart = 2.3 + fl.delay;
+        const stemSkel = smoothstep(stemStart, stemStart + 2.2, t);
+        const stemCol = smoothstep(stemStart + 0.4, stemStart + 2.6, t);
+
+        fl.stem.geo.setDrawRange(0, Math.floor(fl.stem.geo.index.count * stemCol));
+        fl.stem.wireGeo.setDrawRange(0, Math.floor(fl.stem.wireGeo.attributes.position.count * stemSkel));
+        fl.stem.solidMat.opacity = isWireOnly ? 0.0 : smoothstep(stemStart + 0.3, stemStart + 0.9, t);
+        fl.stem.wireMat.opacity = Math.min(1, stemSkel * (1.0 - stemCol * (isWireOnly ? 0.0 : 0.85)) * 0.65 * glowMult);
+
+        // Flower head blooms right after its stem reaches the top
+        const bloomStart = stemStart + 2.1;
+        const headPoints = smoothstep(bloomStart, bloomStart + 0.7, t);
+        const headWire = smoothstep(bloomStart + 0.25, bloomStart + 1.45, t);
+        const headColor = smoothstep(bloomStart + 0.8, bloomStart + 3.6, t);
+
+        fl.headPivot.visible = headPoints > 0.001;
+        const openScale = 0.25 + 0.75 * smoothstep(0, 1, headWire);
+        fl.headPivot.scale.setScalar(openScale);
+
+        fl.wireGeo.setDrawRange(0, Math.floor(fl.wireGeo.attributes.position.count * headWire));
+
+        const wirePeak = headWire * (1.0 - headColor * (isWireOnly ? 0.0 : 0.86));
+        const restingWire = isWireOnly ? 0.88 : (isBotanical ? 0.015 : (isNight ? 0.45 : 0.15));
+        fl.wireMat.opacity = Math.min(1, Math.max(wirePeak * 0.75, headColor * restingWire) * glowMult);
+
+        const pointPeak = headPoints * (1.0 - headColor * (isWireOnly ? 0.0 : 0.88));
+        const restingPoint = isWireOnly ? 0.92 : (isBotanical ? 0.0 : (isNight ? 0.58 : 0.18));
+        fl.pointsMat.opacity = Math.min(1, Math.max(pointPeak * 0.85, headColor * restingPoint) * glowMult);
+
+        if (fl.type === 'gerbera') {
+          fl.growthUniforms.uGrowProgress.value = headColor * 1.18;
+          fl.petalMat.opacity = isWireOnly ? 0.0 : 0.98;
+          fl.discMat.opacity = isWireOnly ? 0.0 : smoothstep(bloomStart + 0.6, bloomStart + 2.2, t);
+          fl.petalMat.emissive.setHex(0x881337);
+          fl.petalMat.emissiveIntensity = (isNight ? 0.12 : 0.008) * overallG + fl.chimePulse * 0.32;
+        } else if (fl.type === 'lily') {
+          fl.growthUniforms.uGrowProgress.value = headColor * 1.18;
+          fl.petalMat.opacity = isWireOnly ? 0.0 : 0.98;
+          const stamFade = smoothstep(bloomStart + 1.0, bloomStart + 3.0, t);
+          fl.filamentMat.opacity = isWireOnly ? 0.0 : stamFade;
+          fl.antherMat.opacity = isWireOnly ? 0.0 : stamFade;
+          fl.petalMat.emissive.setHex(0x9d174d);
+          fl.petalMat.emissiveIntensity = (isNight ? 0.12 : 0.008) * overallG + fl.chimePulse * 0.32;
+        } else if (fl.type === 'hydrangea') {
+          fl.florets.forEach((f) => {
+            const fProg = smoothstep(bloomStart + 0.6 + f.heightOrder * 1.6, bloomStart + 2.2 + f.heightOrder * 1.6, t);
+            f.mat.opacity = isWireOnly ? 0.0 : fProg * 0.96;
+            f.mat.emissiveIntensity = (isNight ? 0.10 : 0.008) * overallG + fl.chimePulse * 0.28;
+          });
+        }
+      });
+
+      // 6. Baby's Breath Sprigs
+      if (babysBreathData) {
+        const bbProg = smoothstep(5.5, 9.5, t);
+        babysBreathData.twigMat.opacity = isWireOnly ? bbProg * 0.45 : bbProg * 0.55;
+        babysBreathData.blossomMat.opacity = bbProg * (isBotanical ? 0.85 : 0.95);
+      }
+    }
+
+    function updatePhysicsAndBreeze(elapsed, dt) {
+      const wind = state.windIntensity;
+
+      // Gentle breathing sway of the entire bouquet
+      plantGroup.rotation.z = Math.sin(elapsed * 1.05) * 0.025 * wind + Math.sin(elapsed * 2.1) * 0.006 * wind;
+      plantGroup.rotation.x = Math.cos(elapsed * 0.85) * 0.018 * wind;
+
+      // Basal leaves flutter
+      leafObjects.forEach((leaf) => {
+        leaf.group.rotation.z = Math.sin(elapsed * 1.3 + leaf.phase) * 0.018 * wind;
+        leaf.group.rotation.x = Math.cos(elapsed * 1.0 + leaf.phase) * 0.012 * wind;
+      });
+
+      const worldPos = new THREE.Vector3();
+
+      // Lily of the Valley bells pendulum physics + cursor wind repulsion
+      bellObjects.forEach((bell) => {
+        const breezeZ = Math.sin(elapsed * 2.0 + bell.index * 0.65) * 0.038 * wind;
+        const breezeX = Math.cos(elapsed * 1.65 + bell.index * 0.8) * 0.028 * wind;
+
+        let repelZ = 0;
+        let repelX = 0;
+        if (state.hasPointer && bell.floretRoot.visible) {
+          bell.bellPivot.getWorldPosition(worldPos);
+          const dist = worldPos.distanceTo(state.mouseWorld);
+          if (dist < 1.15) {
+            const strength = 1 - dist / 1.15;
+            const pushDir = new THREE.Vector3().subVectors(worldPos, state.mouseWorld).normalize();
+            repelZ = -pushDir.x * strength * 0.38;
+            repelX = pushDir.z * strength * 0.38;
+            if (state.mouseVelocity.length() > 0.015 && Math.random() < 0.14) {
+              spawnSparkleMote(worldPos, 1, false);
+            }
+          }
+        }
+
+        const forceZ = (breezeZ + repelZ - bell.angZ) * 24.0 - bell.velZ * 3.6;
+        const forceX = (breezeX + repelX - bell.angX) * 24.0 - bell.velX * 3.6;
+
+        bell.velZ += forceZ * dt;
+        bell.velX += forceX * dt;
+        bell.angZ += bell.velZ * dt;
+        bell.angX += bell.velX * dt;
+
+        bell.bellPivot.rotation.z = bell.baseRotZ + bell.angZ;
+        bell.bellPivot.rotation.x = bell.baseRotX + bell.angX;
+
+        if (bell.chimePulse > 0) bell.chimePulse = Math.max(0, bell.chimePulse - dt * 1.3);
+      });
+
+      // Bouquet Flowers (Gerberas, Stargazer Lilies, Hydrangeas) gentle sway & interactive bounce
+      bouquetFlowers.forEach((fl, idx) => {
+        const breezeZ = Math.sin(elapsed * 1.4 + idx * 1.1) * 0.024 * wind;
+        const breezeX = Math.cos(elapsed * 1.2 + idx * 0.9) * 0.020 * wind;
+
+        let repelZ = 0;
+        let repelX = 0;
+        if (state.hasPointer && fl.headPivot.visible) {
+          fl.headPivot.getWorldPosition(worldPos);
+          const dist = worldPos.distanceTo(state.mouseWorld);
+          if (dist < 1.35) {
+            const strength = 1 - dist / 1.35;
+            const pushDir = new THREE.Vector3().subVectors(worldPos, state.mouseWorld).normalize();
+            repelZ = -pushDir.x * strength * 0.25;
+            repelX = pushDir.z * strength * 0.25;
+          }
+        }
+
+        const forceZ = (breezeZ + repelZ - fl.angZ) * 18.0 - fl.velZ * 3.2;
+        const forceX = (breezeX + repelX - fl.angX) * 18.0 - fl.velX * 3.2;
+
+        fl.velZ += forceZ * dt;
+        fl.velX += forceX * dt;
+        fl.angZ += fl.velZ * dt;
+        fl.angX += fl.velX * dt;
+
+        fl.headPivot.rotation.z = fl.baseRotZ + fl.angZ;
+        fl.headPivot.rotation.x = fl.baseRotX + fl.angX;
+
+        if (fl.chimePulse > 0) fl.chimePulse = Math.max(0, fl.chimePulse - dt * 1.25);
+      });
+
+      // Sparse twinkling ambient sparks
+      if (ambientSparks) {
+        const posAttr = ambientSparks.geo.attributes.position;
+        for (let i = 0; i < ambientSparks.count; i++) {
+          const ix = i * 3;
+          const phase = ambientSparks.seeds[ix];
+          const driftSpeed = ambientSparks.seeds[ix + 2];
+
+          posAttr.array[ix] = ambientSparks.basePos[ix] + Math.sin(elapsed * 0.45 + phase) * 0.14;
+          posAttr.array[ix + 1] += driftSpeed * dt;
+          posAttr.array[ix + 2] = ambientSparks.basePos[ix + 2] + Math.cos(elapsed * 0.38 + phase) * 0.14;
+
+          if (posAttr.array[ix + 1] > 5.6) posAttr.array[ix + 1] = -0.1;
+        }
+        posAttr.needsUpdate = true;
+
+        const twinkle = 0.72 + 0.28 * Math.sin(elapsed * 2.4);
+        ambientSparks.mat.opacity = twinkle * (state.viewMode === 'botanical' ? 0.55 : 0.90);
+      }
+
+      // Interactive tap/cursor pollen motes
+      for (let i = interactiveMotes.length - 1; i >= 0; i--) {
+        const mote = interactiveMotes[i];
+        mote.life -= dt * 0.85;
+        if (mote.life <= 0) {
+          scene.remove(mote.mesh);
+          mote.mesh.geometry.dispose();
+          mote.mesh.material.dispose();
+          interactiveMotes.splice(i, 1);
+        } else {
+          mote.mesh.position.addScaledVector(mote.vel, dt);
+          mote.mesh.material.opacity = mote.life * 0.9;
+          mote.mesh.scale.setScalar(mote.life);
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      state.compileTime += dt * state.compileSpeed;
+      updateCompileSequence(state.compileTime);
+      updatePhysicsAndBreeze(elapsed, dt);
+
+      controls.update();
+      composer.render();
+    }
+
+    window.addEventListener('load', () => {
+      animate();
+    });
+  </script>
+</body>
+</html>
